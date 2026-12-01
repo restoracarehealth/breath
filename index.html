@@ -1,0 +1,902 @@
+<!doctype html>
+<html lang="en">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Breath">
+<meta name="theme-color" content="#F1F3F2">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Breath</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout: one narrow column. Setup is a quiet form with a live preview of the vessel; the session is one glass vessel, one cue, one row of controls; done is a few large numbers. Each mode owns a two-colour pair. */
+:root{
+  --bg:#F1F3F2; --surface:#FBFCFB; --ink:#17201F; --muted:#5D6967; --line:#CFD6D4;
+  --display:"Instrument Serif",Georgia,"Times New Roman",serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  --acc:#1F6F68; --acc-ink:#FFFFFF;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#111615;--surface:#192120;--ink:#E7EDEC;--muted:#93A19E;--line:#2C3634;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#111615;--surface:#192120;--ink:#E7EDEC;--muted:#93A19E;--line:#2C3634;color-scheme:dark}
+/* mode accents on the setup screen, both themes */
+body[data-mode="wim"]{--acc:#B9531F}
+body[data-mode="connected"]{--acc:#1F6F68}
+body[data-mode="wind"]{--acc:#4E5D92}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) body[data-mode="wim"]{--acc:#F0A060;--acc-ink:#1A0F08}
+  :root:not([data-theme="light"]) body[data-mode="connected"]{--acc:#7CC7BE;--acc-ink:#0C1F1D}
+  :root:not([data-theme="light"]) body[data-mode="wind"]{--acc:#A9BCE0;--acc-ink:#10141F}
+}
+:root[data-theme="dark"] body[data-mode="wim"]{--acc:#F0A060;--acc-ink:#1A0F08}
+:root[data-theme="dark"] body[data-mode="connected"]{--acc:#7CC7BE;--acc-ink:#0C1F1D}
+:root[data-theme="dark"] body[data-mode="wind"]{--acc:#A9BCE0;--acc-ink:#10141F}
+body{transition:background .5s,color .5s}
+/* the session and done screens use the mode's own colours in any theme */
+.moded[data-m="wim"]{--g1:#FBF0E4;--g2:#F3D9C2;--fa:#D9652E;--fb:#E88A4A;--tx:#3A2216;--tx2:rgba(58,34,22,.74);--rule:rgba(58,34,22,.18);--btn:#3A2216;--btn-ink:#FBF0E4;color-scheme:light}
+.moded[data-m="connected"]{--g1:#EAF4F2;--g2:#D0E6E1;--fa:#1F6F68;--fb:#7CC7BE;--tx:#123533;--tx2:rgba(18,53,51,.74);--rule:rgba(18,53,51,.18);--btn:#123533;--btn-ink:#EAF4F2;color-scheme:light}
+.moded[data-m="wind"]{--g1:#EEF1F8;--g2:#DCE2EF;--fa:#4B5A8E;--fb:#8FA3CC;--tx:#1E2540;--tx2:rgba(30,37,64,.74);--rule:rgba(30,37,64,.18);--btn:#1E2540;--btn-ink:#EEF1F8;color-scheme:light}
+/* night versions */
+.moded[data-m="wim"][data-tone="night"]{--g1:#1B120D;--g2:#26180F;--fa:#B8562A;--fb:#E08A4E;--tx:#F3E3D6;--tx2:rgba(243,227,214,.66);--rule:rgba(243,227,214,.16);--btn:#F3E3D6;--btn-ink:#1B120D;color-scheme:dark}
+.moded[data-m="connected"][data-tone="night"]{--g1:#0B1615;--g2:#10201E;--fa:#1F6F68;--fb:#5FB3A9;--tx:#DDEFEC;--tx2:rgba(221,239,236,.64);--rule:rgba(221,239,236,.16);--btn:#DDEFEC;--btn-ink:#0B1615;color-scheme:dark}
+.moded[data-m="wind"][data-tone="night"]{--g1:#0B1012;--g2:#131B1F;--fa:#39456F;--fb:#6F83B0;--tx:#DCE3EE;--tx2:rgba(220,227,238,.6);--rule:rgba(220,227,238,.16);--btn:#DCE3EE;--btn-ink:#0B1012;color-scheme:dark}
+
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.col{max-width:30rem;margin:0 auto;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px))}
+
+/* ---------- Setup ---------- */
+#setup .col{padding-block:2rem 2rem;display:flex;flex-direction:column;gap:1.6rem;min-height:100%}
+.brand{display:flex;justify-content:space-between;align-items:baseline}
+h1{font-family:var(--display);font-weight:400;font-size:3.2rem;line-height:1;margin:0;letter-spacing:-.01em}
+.eyebrow{font-family:var(--mono);font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.label{font-family:var(--mono);font-size:.7rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 .55rem;display:flex;justify-content:space-between}
+.label span:nth-child(2){text-transform:none;letter-spacing:0;font-family:var(--body);font-size:.82rem}
+
+.seg{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--surface)}
+.seg .ind{position:absolute;top:3px;bottom:3px;left:3px;border-radius:999px;background:var(--ink);transition:transform .32s cubic-bezier(.3,.7,.2,1);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg button{position:relative;z-index:1;border:0;background:transparent;border-radius:999px;padding:.7rem .3rem;font-weight:500;font-size:.95rem;color:var(--muted);transition:color .25s;min-height:44px}
+.seg button[aria-pressed="true"]{color:var(--ink)}
+.seg.mode button[aria-pressed="true"]{color:var(--bg)}
+.seg:not(.mode) .ind{background:color-mix(in srgb,var(--ink) 9%,var(--surface));box-shadow:inset 0 0 0 1px var(--line)}
+.seg button small{display:block;font-family:var(--mono);font-size:.66rem;opacity:.75;font-weight:400;letter-spacing:.03em}
+.seg.mode button{padding:.8rem .3rem;font-weight:600}
+.seg.tone{min-width:12.5rem}
+.seg.tone button{padding:.3rem .55rem;font-size:.8rem;min-height:40px}
+.brand{align-items:center !important;gap:1rem}
+
+.preview{display:grid;grid-template-columns:84px 1fr;gap:1rem;align-items:center;border-radius:18px;padding:1rem 1.1rem;background:linear-gradient(160deg,var(--g1),var(--g2));color:var(--tx);transition:background .5s}
+.preview canvas{width:84px;height:150px;display:block}
+.preview p{margin:0;font-size:.98rem}
+.preview .when{display:block;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2);margin-bottom:.35rem}
+
+.stepper{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:3px}
+.stepper button{border:0;background:transparent;height:48px;border-radius:999px;font-size:1.4rem;line-height:1;color:var(--ink);transition:background .15s,transform .15s}
+.stepper button:active{background:var(--line);transform:scale(.94)}
+.stepper button:disabled{opacity:.3;cursor:default}
+.stepper output{text-align:center;font-family:var(--display);font-size:2rem;line-height:1;font-variant-numeric:tabular-nums}
+.stepper output.bump{animation:bump .3s}
+@keyframes bump{30%{transform:translateX(4px)}60%{transform:translateX(-3px)}}
+.note{color:var(--muted);font-size:.85rem;margin:.5rem 0 0}
+
+.toggles{border-top:1px solid var(--line)}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.85rem 0;border-bottom:1px solid var(--line)}
+.toggle-sub{display:block;color:var(--muted);font-size:.85rem}
+.switch{width:48px;height:28px;border-radius:14px;border:0;background:var(--line);position:relative;flex:none;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);transition:transform .25s cubic-bezier(.3,.7,.2,1);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch[aria-checked="true"]{background:var(--acc)}
+.switch[aria-checked="true"]::after{transform:translateX(20px)}
+
+details{border-bottom:1px solid var(--line);padding:.2rem 0 .85rem}
+summary{font-weight:600;cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;padding-top:.6rem}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--mono);color:var(--muted);font-weight:400;transition:transform .2s}
+details[open] summary::after{transform:rotate(45deg)}
+details ul{margin:.6rem 0 0;padding-left:1.1rem;color:var(--muted);font-size:.92rem}
+details li{margin-bottom:.35rem}
+
+.go{position:sticky;bottom:0;margin-top:auto;padding-top:1.4rem;padding-bottom:max(1rem,env(safe-area-inset-bottom,0px));background:linear-gradient(transparent,var(--bg) 30%);z-index:2}
+.summary-line{color:var(--muted);font-size:.9rem;margin:0}
+#setup .col{padding-bottom:0}
+.primary{width:100%;border:0;border-radius:999px;padding:1.05rem;font-weight:600;font-size:1.05rem;background:var(--acc);color:var(--acc-ink);transition:transform .15s,filter .2s;min-height:54px}
+.primary:active{transform:scale(.985);filter:brightness(.95)}
+
+/* ---------- Session ---------- */
+.moded{color:var(--tx)}
+#session,#done{background:linear-gradient(180deg,var(--g1),var(--g2));min-height:100%}
+#session{display:flex;flex-direction:column;height:100%;height:100dvh;overflow:hidden}
+#session .col{display:flex;flex-direction:column;flex:1;width:100%;padding-top:1.1rem;padding-bottom:max(1.2rem,env(safe-area-inset-bottom,0px));min-height:0}
+.bar .right{display:flex;align-items:center;gap:.6rem}
+.bar{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2);min-height:1.6rem}
+.dots{display:flex;gap:7px;align-items:center}
+.dots i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--tx2);transition:background .4s,border-color .4s,transform .4s}
+.dots i.done{background:var(--fa);border-color:var(--fa)}
+.dots i.now{border-color:var(--fa);transform:scale(1.25)}
+.stage{flex:1;position:relative;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.vessel{position:relative;width:100%;flex:1;min-height:220px;max-height:460px}
+.vessel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cueblock{text-align:center;padding-top:.6rem;min-height:9.5rem}
+.cue{font-family:var(--display);font-size:clamp(2.5rem,11vw,3.3rem);line-height:1.05;margin:0;min-height:1.1em}
+.sub{font-family:var(--mono);font-size:.8rem;letter-spacing:.08em;color:var(--tx2);margin:.35rem 0 0;min-height:1.3em;font-variant-numeric:tabular-nums}
+.sub:empty{min-height:0;margin:0}
+.sub.count{font-size:1.15rem;letter-spacing:0}
+.hint{color:var(--tx2);margin:.55rem auto 0;max-width:20rem;font-size:.95rem;min-height:3em;transition:opacity 1.2s}
+.hint.quiet{opacity:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* rolling digits */
+.roll{display:inline-flex;font-variant-numeric:tabular-nums}
+.roll .d{display:inline-block;height:1.05em;overflow:hidden;line-height:1.05}
+.roll .d span{display:flex;flex-direction:column;transition:transform .45s cubic-bezier(.3,.7,.2,1)}
+.roll .d span b{font-weight:400;height:1.05em}
+.action{border:0;border-radius:999px;padding:1rem 2.4rem;font-weight:600;font-size:1.05rem;background:var(--btn);color:var(--btn-ink);margin-top:.4rem;min-height:52px}
+.controls{display:flex;justify-content:center;gap:.6rem;align-items:center;padding-top:.6rem}
+.ghost{border:1px solid var(--rule);background:transparent;border-radius:999px;padding:.6rem 1.15rem;font-size:.9rem;font-weight:500;color:var(--tx);min-height:44px}
+.holdend{position:relative;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.holdend .fill{position:absolute;inset:0;background:var(--tx);opacity:.3;transform-origin:left;transform:scaleX(var(--p,0))}
+.holdend span{position:relative}
+.skip{background:none;border:0;color:var(--tx2);text-decoration:underline;text-underline-offset:3px;font-size:.85rem;padding:.6rem;min-height:44px}
+
+/* ---------- Done ---------- */
+#done .col{min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:1.4rem;padding-block:2.5rem}
+#done h2{font-family:var(--display);font-weight:400;font-size:3rem;line-height:1;margin:0}
+#done p{color:var(--tx2);margin:0;max-width:26rem}
+.results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem 1rem}
+.result{border-top:1px solid var(--rule);padding-top:.6rem}
+.result small{display:block;font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2)}
+.result b{font-family:var(--display);font-weight:400;font-size:2.6rem;line-height:1.1;font-variant-numeric:tabular-nums}
+.again{border:0;border-radius:999px;padding:1rem;font-weight:600;font-size:1.05rem;background:var(--btn);color:var(--btn-ink);min-height:54px;margin-top:.5rem}
+
+@media (prefers-reduced-motion: reduce){
+  .seg .ind,.switch,.switch::after,.roll .d span,.dots i,.hint,body{transition:none}
+}
+</style>
+
+<section id="setup">
+  <div class="col">
+    <div class="brand"><h1>Breath</h1>
+      <div class="seg tone" role="group" aria-label="Day or night look" data-group="theme"><span class="ind"></span>
+        <button data-value="auto" title="Night from 8 pm to 6 am">Auto</button><button data-value="day">Day</button><button data-value="night">Night</button>
+      </div>
+    </div>
+
+    <div>
+      <p class="label"><span>Session</span></p>
+      <div class="seg mode" role="group" aria-label="Session type" data-group="mode"><span class="ind"></span>
+        <button data-value="wim">Wim Hof</button><button data-value="connected">Connected</button><button data-value="wind">Wind-down</button>
+      </div>
+    </div>
+
+    <div class="preview moded" id="preview">
+      <canvas id="pv" width="168" height="300" aria-hidden="true"></canvas>
+      <p><span class="when" id="when"></span><span id="lede"></span></p>
+    </div>
+
+    <div data-show="wim">
+      <p class="label"><span id="rounds-label">Rounds</span><span id="rounds-note"></span></p>
+      <div class="stepper" role="group" aria-labelledby="rounds-label">
+        <button id="r-minus" aria-label="Fewer rounds">−</button>
+        <output id="rounds-out" aria-live="polite">3</output>
+        <button id="r-plus" aria-label="More rounds">+</button>
+      </div>
+    </div>
+    <div data-show="wim">
+      <p class="label"><span id="breaths-label">Breaths per round</span></p>
+      <div class="seg" role="group" aria-labelledby="breaths-label" data-group="breaths"><span class="ind"></span>
+        <button data-value="30">30</button><button data-value="40">40</button>
+      </div>
+    </div>
+
+    <div data-show="connected">
+      <p class="label"><span id="len-label">Breathing time</span></p>
+      <div class="seg" role="group" aria-labelledby="len-label" data-group="minutes"><span class="ind"></span>
+        <button data-value="10">10<small>min</small></button><button data-value="20">20<small>min</small></button><button data-value="30">30<small>min</small></button>
+      </div>
+    </div>
+    <div data-show="connected">
+      <p class="label"><span id="pace-label">Pace</span></p>
+      <div class="seg" role="group" aria-labelledby="pace-label" data-group="pace"><span class="ind"></span>
+        <button data-value="gentle">Gentle<small>10/min</small></button><button data-value="steady">Steady<small>13/min</small></button><button data-value="strong">Strong<small>17/min</small></button>
+      </div>
+      <p class="note" id="pace-note"></p>
+    </div>
+
+    <div data-show="wind">
+      <p class="label"><span id="wind-label">Length</span></p>
+      <div class="seg" role="group" aria-labelledby="wind-label" data-group="windMinutes"><span class="ind"></span>
+        <button data-value="5">5<small>min</small></button><button data-value="10">10<small>min</small></button><button data-value="15">15<small>min</small></button>
+      </div>
+    </div>
+
+    <p class="summary-line" id="summary"></p>
+
+    <div class="toggles">
+      <div class="toggle">
+        <span>Sound<span class="toggle-sub">Your breath, gongs, singing bowls and a soft drum</span></span>
+        <button class="switch" role="switch" data-toggle="sound" aria-label="Sound"></button>
+      </div>
+      <div class="toggle">
+        <span>Drone<span class="toggle-sub">A low, moving hum underneath. Turn off if you’re playing music.</span></span>
+        <button class="switch" role="switch" data-toggle="hum" aria-label="Drone"></button>
+      </div>
+      <details>
+        <summary>Before you start</summary>
+        <ul>
+          <li>Sit or lie down somewhere safe. Never do these while driving, standing, or in or near water, since breath holds can cause a blackout without warning.</li>
+          <li>Tingling, light-headedness and some hand cramping are common with Wim Hof and connected breathing. Ease off if it gets strong.</li>
+          <li>Only hold your breath as long as feels comfortable. It’s not a contest.</li>
+          <li>If you feel faint, panicky or unwell, stop and breathe slowly through your nose.</li>
+          <li>Skip the Wim Hof and connected styles if you’re pregnant or have epilepsy, a heart condition, high blood pressure, or a history of panic attacks.</li>
+        </ul>
+      </details>
+    </div>
+
+    <div class="go">
+      <button class="primary" id="begin">Begin session</button>
+    </div>
+  </div>
+</section>
+
+<section id="session" class="moded" hidden>
+  <div class="col">
+    <div class="bar"><span id="phase-name"></span><span class="right"><span id="time-left"></span><span class="dots" id="dots" aria-hidden="true"></span></span></div>
+    <p class="sr" id="sr" aria-live="polite"></p>
+    <div class="stage">
+      <div class="vessel" aria-hidden="true"><canvas id="vc"></canvas></div>
+      <div class="cueblock">
+        <p class="cue" id="cue"></p>
+        <p class="sub" id="sub"></p>
+        <p class="hint" id="hint"></p>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="ghost" id="pause">Pause</button>
+      <button class="ghost holdend" id="end" aria-label="Hold to end the session"><span class="fill"></span><span id="end-label">Hold to end</span></button>
+    </div>
+    <div class="controls" style="padding-top:0;min-height:60px"><button class="skip" id="skip">Skip to next part</button><button class="action" id="action" hidden>Breathe in</button></div>
+  </div>
+</section>
+
+<section id="done" class="moded" hidden>
+  <div class="col">
+    <h2 id="done-title">Session complete</h2>
+    <p id="done-text"></p>
+    <div class="results" id="results" hidden></div>
+    <button class="again" id="again">Back to start</button>
+  </div>
+</section>
+
+<script>
+const PACES = {
+  gentle: { steps:[1.8,1.8,2.4], note:'About 10 breaths a minute. Good for your first sessions.' },
+  steady: { steps:[1.4,1.4,1.7], note:'About 13 breaths a minute. The usual group-session rhythm.' },
+  strong: { steps:[1.1,1.1,1.3], note:'About 17 breaths a minute. Expect stronger tingling.' }
+};
+const LEDES = {
+  wim: 'Rounds of deep breaths, then a hold on empty lungs.',
+  connected: 'Belly, then chest, then let it fall out, with no pauses. A longer session for stress release.',
+  wind: 'Slow nose breathing with a long exhale to settle your body before sleep.'
+};
+const WHEN = { wim:'Best in the morning', connected:'Best in the early evening', wind:'Best before bed' };
+const DONE_TEXT = {
+  wim: 'Take a minute before you get up. Notice how awake your body feels.',
+  connected: 'Stay lying down for another minute. When you’re ready, roll onto your side first and get up slowly.',
+  wind: 'Stay with that calm. Time for bed.'
+};
+const COLORS = {
+  wim: {
+    day:   { a:'#D9652E', b:'#E88A4A', ink:'#3A2216', glass:'rgba(255,255,255,.5)',  rim:'rgba(58,34,22,.22)' },
+    night: { a:'#B8562A', b:'#E08A4E', ink:'#F3E3D6', glass:'rgba(255,255,255,.04)', rim:'rgba(243,227,214,.2)' } },
+  connected: {
+    day:   { a:'#1F6F68', b:'#7CC7BE', ink:'#123533', glass:'rgba(255,255,255,.5)',  rim:'rgba(18,53,51,.22)' },
+    night: { a:'#1F6F68', b:'#5FB3A9', ink:'#DDEFEC', glass:'rgba(255,255,255,.04)', rim:'rgba(221,239,236,.2)' } },
+  wind: {
+    day:   { a:'#4B5A8E', b:'#8FA3CC', ink:'#1E2540', glass:'rgba(255,255,255,.5)',  rim:'rgba(30,37,64,.22)' },
+    night: { a:'#39456F', b:'#6F83B0', ink:'#DCE3EE', glass:'rgba(255,255,255,.04)', rim:'rgba(220,227,238,.2)' } }
+};
+/* Day / night: Auto follows the clock, night from 8 pm to 6 am */
+function isNight(){
+  if (settings.theme === 'day') return false;
+  if (settings.theme === 'night') return true;
+  const h = new Date().getHours(); return h >= 20 || h < 6;
+}
+const tone = () => isNight() ? 'night' : 'day';
+function applyTone(){
+  const t = tone();
+  document.documentElement.dataset.theme = t === 'night' ? 'dark' : 'light';
+  document.querySelectorAll('.moded').forEach(el => el.dataset.tone = t);
+  const open = ['session','done'].find(id => !$(id).hidden);
+  if (open) document.body.style.background = getComputedStyle($(open)).getPropertyValue('--g2');
+}
+setInterval(() => { if (settings.theme === 'auto') applyTone(); }, 60000);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let settings = { mode:'wim', minutes:20, pace:'gentle', rounds:3, breaths:30, windMinutes:10, sound:true, hum:false, theme:'auto' };
+try { const s = JSON.parse(localStorage.getItem('cb-settings') || 'null'); if (s) Object.assign(settings, s); } catch(e) {}
+if (!LEDES[settings.mode]) settings.mode = 'wim';
+settings.rounds = Math.min(6, Math.max(1, Number(settings.rounds) || 3));
+if (!PACES[settings.pace]) settings.pace = 'gentle';
+if (!['auto','day','night'].includes(settings.theme)) settings.theme = 'auto';
+if (![10,20,30].includes(Number(settings.minutes))) settings.minutes = 20;
+if (![30,40].includes(Number(settings.breaths))) settings.breaths = 30;
+if (![5,10,15].includes(Number(settings.windMinutes))) settings.windMinutes = 10;
+let prevHold = null;
+function save(){ try { localStorage.setItem('cb-settings', JSON.stringify(settings)); } catch(e) {} }
+const $ = id => document.getElementById(id);
+const NUMERIC = ['minutes','rounds','breaths','windMinutes'];
+
+/* ---------- The vessel ---------- */
+function drawVessel(ctx, w, h, o){
+  const c = COLORS[o.mode][tone()];
+  const cw = Math.min(o.small ? 64 : 124, w*(o.small ? .78 : .36));
+  const ch = Math.min(h*(o.small ? .94 : .92), o.small ? 999 : 430);
+  const x0 = (w-cw)/2, y0 = (h-ch)/2, r = cw/2;
+  const capsule = () => {
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(x0, y0, cw, ch, r); return; }
+    ctx.moveTo(x0+r, y0); ctx.arcTo(x0+cw, y0, x0+cw, y0+ch, r); ctx.arcTo(x0+cw, y0+ch, x0, y0+ch, r);
+    ctx.arcTo(x0, y0+ch, x0, y0, r); ctx.arcTo(x0, y0, x0+cw, y0, r); ctx.closePath();
+  };
+  // gong ripple
+  if (o.ripple != null && o.ripple < 1 && !reduce){
+    const k = o.ripple, rr = r + (w*.55 - r)*k;
+    ctx.beginPath(); ctx.ellipse(w/2, h/2, rr, rr*1.25, 0, 0, Math.PI*2);
+    ctx.strokeStyle = hexA(c.b, .5*Math.pow(1-k, 2.2)); ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  capsule(); ctx.fillStyle = c.glass; ctx.fill();
+  ctx.save(); capsule(); ctx.clip();
+  const top = y0 + ch - ch*(0.03 + 0.92*o.level);
+  const amp = reduce ? 0 : (o.calm ? 1.4 : 4.5) * (o.small ? .6 : 1);
+  const g = ctx.createLinearGradient(0, y0+ch, 0, y0); g.addColorStop(0, c.a); g.addColorStop(1, c.b);
+  const t = o.t;
+  for (let layer = 0; layer < 2; layer++){
+    ctx.beginPath(); ctx.moveTo(x0-2, y0+ch+2);
+    for (let x = x0-2; x <= x0+cw+2; x += 3){
+      const k = (x-x0)/cw;
+      const y = top + Math.sin(k*Math.PI*2.4 + t*(layer?1.6:2.1) + layer*1.8)*amp*(layer?.7:1) + Math.sin(k*Math.PI*5 - t*1.1)*amp*.3;
+      ctx.lineTo(x, y + layer*3);
+    }
+    ctx.lineTo(x0+cw+2, y0+ch+2); ctx.closePath();
+    ctx.globalAlpha = layer ? 1 : .35; ctx.fillStyle = layer ? g : c.a; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  // breath-hold gauge: a hairline climbing the glass (full height = 3:00), dotted mark at the last round's hold
+  if (o.holdFrac != null){
+    const yb = y0 + ch - r*.55, span = ch - r*1.1, xr = x0 + cw*.74;
+    if (o.prevFrac != null){
+      const yp = yb - span*Math.min(1, o.prevFrac);
+      ctx.setLineDash([2,4]); ctx.lineWidth = 1; ctx.strokeStyle = c.rim;
+      ctx.beginPath(); ctx.moveTo(x0+cw*.3, yp); ctx.lineTo(x0+cw*.86, yp); ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = hexA(c.a, .7);
+    ctx.beginPath(); ctx.moveTo(xr, yb); ctx.lineTo(xr, yb - span*Math.min(1, o.holdFrac)); ctx.stroke();
+  }
+  ctx.restore();
+  capsule(); ctx.lineWidth = o.small ? 1.2 : 1.5; ctx.strokeStyle = c.rim; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x0+cw*.22, y0+r*.9); ctx.lineTo(x0+cw*.22, y0+ch-r*.9);
+  ctx.lineWidth = o.small ? 1.6 : 2.5; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,.24)'; ctx.stroke();
+  if (o.marks){
+    const mid = y0 + ch/2;
+    ctx.setLineDash([3,4]); ctx.lineWidth = 1; ctx.strokeStyle = c.rim;
+    ctx.beginPath(); ctx.moveTo(x0+10, mid); ctx.lineTo(x0+cw-10, mid); ctx.stroke(); ctx.setLineDash([]);
+    ctx.font = '500 10px "IBM Plex Mono", monospace'; ctx.fillStyle = c.ink; ctx.globalAlpha = .55; ctx.textAlign = 'right';
+    ctx.fillText('CHEST', x0-12, y0+ch*.27); ctx.fillText('BELLY', x0-12, y0+ch*.77); ctx.globalAlpha = 1;
+  }
+}
+function hexA(hex, a){ const n = parseInt(hex.slice(1),16); return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`; }
+function fitCanvas(cv){
+  const dpr = Math.min(devicePixelRatio || 1, 2), r = cv.getBoundingClientRect();
+  if (!r.width) return null;
+  if (cv.width !== Math.round(r.width*dpr) || cv.height !== Math.round(r.height*dpr)){ cv.width = Math.round(r.width*dpr); cv.height = Math.round(r.height*dpr); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,r.width,r.height);
+  return { ctx, w:r.width, h:r.height };
+}
+
+/* ---------- Setup ---------- */
+const ease = x => 0.5 - 0.5*Math.cos(Math.PI*Math.min(Math.max(x,0),1));
+function placeInd(g){
+  const btns = [...g.querySelectorAll('button')], i = btns.findIndex(b => b.getAttribute('aria-pressed') === 'true'), ind = g.querySelector('.ind');
+  if (!ind) return;
+  ind.style.width = `calc((100% - 6px) / ${btns.length})`;
+  ind.style.transform = `translateX(${Math.max(i,0)*100}%)`;
+}
+function refreshSetup(){
+  document.body.dataset.mode = settings.mode;
+  $('preview').dataset.m = settings.mode;
+  applyTone();
+  document.querySelectorAll('[data-group]').forEach(g=>{
+    const key = g.dataset.group;
+    g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.value) === String(settings[key])));
+    placeInd(g);
+  });
+  document.querySelectorAll('[data-toggle]').forEach(b=>b.setAttribute('aria-checked', String(!!settings[b.dataset.toggle])));
+  document.querySelectorAll('[data-show]').forEach(el=>el.hidden = el.dataset.show !== settings.mode);
+  $('lede').textContent = LEDES[settings.mode];
+  $('when').textContent = WHEN[settings.mode];
+  $('pace-note').textContent = PACES[settings.pace].note;
+  $('rounds-out').textContent = settings.rounds;
+  $('r-minus').disabled = settings.rounds <= 1; $('r-plus').disabled = settings.rounds >= 6;
+  $('rounds-note').textContent = settings.rounds <= 2 ? 'A short session' : settings.rounds >= 5 ? 'A long session' : 'The usual amount';
+  let text = '', mins = 0;
+  if (settings.mode === 'wim'){
+    mins = Math.round(settings.rounds * (settings.breaths*3 + 60 + 20) / 60 + 1);
+    text = `About ${mins} minutes, depending on how long you hold. Your hold times are shown at the end.`;
+  } else if (settings.mode === 'connected'){
+    mins = Math.round(1 + settings.minutes + 0.5 + 3);
+    text = `1 minute to settle in, ${settings.minutes} minutes of connected breathing, a final breath hold, then 3 minutes of rest.`;
+  } else {
+    mins = settings.windMinutes;
+    text = `${settings.windMinutes} minutes of slow breathing, ending with a minute of quiet rest.`;
+  }
+  $('begin').textContent = `Begin · about ${mins} min`;
+  $('summary').textContent = text;
+}
+document.querySelectorAll('[data-group] button').forEach(b=>b.addEventListener('click',()=>{
+  const key = b.closest('[data-group]').dataset.group;
+  settings[key] = NUMERIC.includes(key) ? Number(b.dataset.value) : b.dataset.value;
+  save(); refreshSetup();
+}));
+document.querySelectorAll('[data-toggle]').forEach(b=>b.addEventListener('click',()=>{
+  settings[b.dataset.toggle] = !settings[b.dataset.toggle];
+  save(); refreshSetup();
+  if (b.dataset.toggle === 'sound' && settings.sound){ initAudio(); bowl(220, 0.1, 6); }
+}));
+function stepRounds(d){
+  const n = settings.rounds + d;
+  if (n < 1 || n > 6){ const o = $('rounds-out'); o.classList.remove('bump'); void o.offsetWidth; o.classList.add('bump'); return; }
+  settings.rounds = n; save(); refreshSetup();
+}
+$('r-minus').addEventListener('click', ()=>stepRounds(-1));
+$('r-plus').addEventListener('click', ()=>stepRounds(1));
+refreshSetup();
+
+// live preview: a slow in 4 / out 6 breath, with the mode's own rhythm hinted
+let pvRaf = 0, pvLast = 0;
+function previewLoop(now){
+  if ($('setup').hidden){ pvRaf = 0; return; }
+  if (document.hidden || now - pvLast < 33){ pvRaf = requestAnimationFrame(previewLoop); return; }
+  pvLast = now;
+  const t = now/1000, m = settings.mode;
+  const cyc = m === 'wim' ? 3 : m === 'connected' ? 5 : 10, c = t % cyc, inh = m === 'wind' ? 4 : cyc*.55;
+  const level = c < inh ? ease(c/inh) : 1 - ease((c-inh)/(cyc-inh));
+  const f = fitCanvas($('pv'));
+  if (f) drawVessel(f.ctx, f.w, f.h, { mode:m, level:.1 + .8*level, t, small:true, calm:false });
+  pvRaf = requestAnimationFrame(previewLoop);
+}
+pvRaf = requestAnimationFrame(previewLoop);
+
+/* ---------- Sound: synthesized gong, singing bowl, frame drum, drone ---------- */
+let ctx = null, bus = null, master = null, noiseBuf = null, drone = null, airBuf = null, tide = null;
+function initAudio(){
+  if (ctx) { ctx.resume(); return; }
+  try {
+    // iPhone: play even when the ring/silent switch is on silent
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch(e) {}
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = 0.9;
+    const comp = ctx.createDynamicsCompressor();
+    master.connect(comp).connect(ctx.destination);
+    const dry = ctx.createGain(); dry.gain.value = 0.75; dry.connect(master);
+    const verb = ctx.createConvolver(); verb.buffer = makeImpulse(4);
+    const wet = ctx.createGain(); wet.gain.value = 0.45; verb.connect(wet).connect(master);
+    bus = ctx.createGain(); bus.connect(dry); bus.connect(verb);
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i=0;i<d.length;i++) d[i] = Math.random()*2-1;
+    // soft brown noise, looped: the sound of air moving
+    airBuf = ctx.createBuffer(1, ctx.sampleRate*4, ctx.sampleRate);
+    const a = airBuf.getChannelData(0); let last = 0;
+    for (let i=0;i<a.length;i++){ last = (last + 0.02*(Math.random()*2-1))/1.02; a[i] = last*3.5; }
+  } catch(e) { ctx = null; }
+}
+function makeImpulse(sec){
+  const len = Math.floor(ctx.sampleRate*sec), b = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c=0;c<2;c++){ const d = b.getChannelData(c); for (let i=0;i<len;i++) d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 3); }
+  return b;
+}
+const canPlay = () => ctx && bus && settings.sound;
+function partial(freq, peak, attack, decay, t, glideFrom){
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine';
+  if (glideFrom){ o.frequency.setValueAtTime(glideFrom, t); o.frequency.exponentialRampToValueAtTime(freq, t + 1.5); }
+  else o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(peak,0.0002), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+  o.connect(g).connect(bus);
+  o.start(t); o.stop(t + attack + decay + 0.1);
+}
+function noiseHit(vol, type, freq, dur, t){
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf;
+  const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = 0.8;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(bus);
+  s.start(t); s.stop(t + dur + 0.05);
+}
+function bowl(f=220, vol=0.12, decay=7){
+  if (!canPlay()) return;
+  const t = ctx.currentTime;
+  [[1,1,1],[2.71,0.42,0.7],[5.15,0.18,0.45],[8.2,0.07,0.3]].forEach(([r,a,d])=>{
+    partial(f*r, vol*a*0.55, 0.012, decay*d, t);
+    partial(f*r + 0.7 + r*0.35, vol*a*0.45, 0.012, decay*d, t);
+  });
+  noiseHit(vol*0.08, 'highpass', 2500, 0.04, t);
+}
+function gong(f=62, vol=0.2, decay=13){
+  ripple();
+  if (!canPlay()) return;
+  const t = ctx.currentTime;
+  [1,1.47,1.94,2.43,2.88,3.51,4.12,4.87,5.62].forEach((r,i)=>{
+    const a = vol / Math.pow(i+1, 0.75);
+    const attack = 0.02 + i*0.06;
+    partial(f*r, a, attack, decay*(1 - i*0.07), t, f*r*1.008);
+  });
+  noiseHit(vol*0.25, 'bandpass', 380, 0.5, t);
+}
+function drum(deep, vol){
+  if (!canPlay()) return;
+  const t = ctx.currentTime;
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = 'sine';
+  o.frequency.setValueAtTime(deep ? 118 : 185, t);
+  o.frequency.exponentialRampToValueAtTime(deep ? 52 : 105, t + 0.2);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + (deep ? 0.8 : 0.4));
+  o.connect(g).connect(bus);
+  o.start(t); o.stop(t + 0.9);
+  noiseHit(vol*0.18, 'lowpass', deep ? 900 : 1800, 0.07, t);
+}
+function startDrone(){
+  if (!ctx || !settings.hum || drone) return;
+  const t = ctx.currentTime;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 380; lp.Q.value = 2;
+  const lfo = ctx.createOscillator(), lfoGain = ctx.createGain();
+  lfo.frequency.value = 0.06; lfoGain.gain.value = 160; lfo.connect(lfoGain).connect(lp.frequency); lfo.start();
+  const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t);
+  const oscs = [[55,'triangle'],[82.4,'triangle'],[110.3,'sine'],[164.9,'sine']].map(([f,type])=>{
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; o.connect(lp); o.start(); return o;
+  });
+  lp.connect(g).connect(bus);
+  g.gain.exponentialRampToValueAtTime(0.05, t + 4);
+  drone = { g, oscs:[...oscs, lfo] };
+}
+function stopDrone(){
+  if (!drone || !ctx) return;
+  const d = drone; drone = null; const t = ctx.currentTime;
+  d.g.gain.cancelScheduledValues(t);
+  d.g.gain.setValueAtTime(Math.max(d.g.gain.value, 0.0001), t);
+  d.g.gain.exponentialRampToValueAtTime(0.0001, t + 2);
+  d.oscs.forEach(o=>o.stop(t + 2.1));
+}
+/* Breath tide: follows the vessel. Its volume is the speed of the breath (silent in holds),
+   its brightness the fullness of the lungs, so the room sounds like your own breathing. */
+function startTide(){
+  if (!canPlay() || tide || !airBuf) return;
+  const src = ctx.createBufferSource(); src.buffer = airBuf; src.loop = true;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 400; lp.Q.value = 0.5;
+  const g = ctx.createGain(); g.gain.value = 0.0001;
+  src.connect(lp).connect(g).connect(bus); src.start();
+  tide = { src, lp, g, prev:null, prevT:0 };
+}
+function updateTide(level){
+  if (!tide) return;
+  const t = ctx.currentTime, now = nowS();
+  if (tide.prev == null){ tide.prev = level; tide.prevT = now; return; }
+  const dt = now - tide.prevT; if (dt < 0.03) return;
+  const flow = (level - tide.prev)/dt; tide.prev = level; tide.prevT = now;
+  const soft = settings.mode === 'wind' ? 0.75 : 1;
+  const vol = Math.min(0.06, Math.abs(flow)*0.13) * soft;
+  tide.g.gain.setTargetAtTime(Math.max(vol, 0.0001), t, 0.15);
+  tide.lp.frequency.setTargetAtTime((flow > 0 ? 450 : 320) + 900*level, t, 0.2);
+}
+function stopTide(){
+  if (!tide || !ctx) return;
+  const d = tide; tide = null; const t = ctx.currentTime;
+  d.g.gain.setTargetAtTime(0.0001, t, 0.3); d.src.stop(t + 1.5);
+}
+function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e) {} }
+
+function playCue(sound){
+  const soft = settings.mode === 'wind';
+  switch(sound){
+    case 'in': bowl(soft ? 196 : 220, soft ? 0.07 : 0.1, 8); break;
+    case 'belly': drum(true, 0.38); buzz(12); break;
+    case 'chest': drum(false, 0.16); break;
+    case 'pin': drum(true, 0.32); buzz(12); break;
+    case 'pout': drum(false, 0.1); break;
+    case 'emptyhold': bowl(147, 0.15, 10); buzz(40); break;
+    case 'minute': bowl(147, 0.05, 7); break;
+    case 'holdin': bowl(220, 0.12, 9); buzz(20); break;
+    case 'release': bowl(294, 0.09, 8); buzz(20); break;
+  }
+}
+
+/* ---------- Wake lock ---------- */
+let wakeLock = null;
+async function lockScreen(){ try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e) {} }
+function unlockScreen(){ try { wakeLock && wakeLock.release(); } catch(e) {} wakeLock = null; }
+document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState === 'visible' && running && pausedAt === null){ lockScreen(); if (ctx) ctx.resume(); } });
+
+/* ---------- Session engine ---------- */
+const nowS = () => performance.now()/1000;
+const fmt = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+const fmtUp = s => { s = Math.max(0, Math.floor(s)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+
+let steps = [], idx = 0, stepStart = 0, pausedAt = null, pausedInStep = 0, raf = 0, lastKey = null, running = false, holdTimes = [];
+let rippleAt = null, lastLevel = 0;
+const stepElapsed = () => (pausedAt ?? nowS()) - stepStart - pausedInStep;
+function ripple(){ rippleAt = nowS(); }
+
+function buildSteps(){
+  const m = settings.mode;
+  if (m === 'wim'){
+    const out = [], R = settings.rounds, B = settings.breaths;
+    for (let r=1; r<=R; r++){
+      const name = `Round ${r} of ${R}`;
+      out.push({ name, round:r, kind:'power', count:B, inh:1.6, exh:1.4, dur:B*3, gong:true });
+      out.push({ name, round:r, kind:'emptyhold', dur:180 });
+      out.push({ name, round:r, kind:'recovery', dur:20 });
+    }
+    out.push({ name:'Rest', kind:'rest', dur:60, gong:true, hint:'Breathe naturally. Notice the energy moving through your body.' });
+    return out;
+  }
+  if (m === 'connected'){
+    return [
+      { name:'Settle in', kind:'slow', inh:4, exh:6, dur:60, gong:true, hint:'Through your nose for now. Let your body get heavy.' },
+      { name:'Connected breathing', kind:'connected', dur:settings.minutes*60, gong:true },
+      { name:'Final hold', kind:'hold', dur:22, gong:true },
+      { name:'Rest', kind:'rest', dur:180, gong:true, hint:'Stay still. Notice what you feel in your body.' }
+    ];
+  }
+  return [
+    { name:'Wind down', kind:'slow', inh:4, exh:6, dur:settings.windMinutes*60 - 60, gong:true, hint:'In through your nose for 4, out slowly for 6. Let your jaw and shoulders soften.' },
+    { name:'Rest', kind:'rest', dur:60, hint:'Let your breathing find its own pace.' }
+  ];
+}
+
+function stateFor(s, t){
+  switch(s.kind){
+    case 'slow': {
+      const cyc = s.inh + s.exh, c = t % cyc, n = Math.floor(t/cyc);
+      if (c < s.inh) return { level:ease(c/s.inh), cue:'Breathe in', count:Math.ceil(s.inh - c), key:'i'+n, sound:'in', hint:s.hint };
+      return { level:1-ease((c-s.inh)/s.exh), cue:'Slowly out', count:Math.ceil(cyc - c), key:'o'+n, hint:s.hint };
+    }
+    case 'connected': {
+      const [b,ch,ex] = PACES[settings.pace].steps, cyc = b+ch+ex, c = t % cyc, n = Math.floor(t/cyc);
+      const hint = 'Mouth open. Keep it flowing, with no pause at the top or bottom.';
+      if (c < b) return { level:0.5*ease(c/b), cue:'Belly', key:'b'+n, sound:'belly', hint };
+      if (c < b+ch) return { level:0.5+0.5*ease((c-b)/ch), cue:'Chest', key:'c'+n, sound:'chest', hint };
+      return { level:1-ease((c-b-ch)/ex), cue:'Let go', key:'e'+n, hint };
+    }
+    case 'power': {
+      const cyc = s.inh + s.exh, n = Math.min(Math.floor(t/cyc), s.count-1), c = t - n*cyc, last = n === s.count-1;
+      const sub = `Breath ${n+1} of ${s.count}`;
+      if (c < s.inh) return { level:(n ? 0.15 : 0) + (n ? 0.85 : 1)*ease(c/s.inh), cue:'Deep in', key:'pi'+n, sound:'pin', sub,
+        hint:'Fill the belly, then the chest.' };
+      const x = ease((c - s.inh)/s.exh);
+      return { level: last ? 1 - x : 1 - 0.85*x, cue: last ? 'All the way out' : 'Let go', key:'po'+n, sound:'pout', sub,
+        hint: last ? 'Breathe out fully, then hold with empty lungs.' : 'Don’t force the exhale. Just let it fall out.' };
+    }
+    case 'emptyhold':
+      return { level:0.03 + 0.012*Math.sin(t*0.6), timer:fmtUp(t), holdFrac:t/180, key:'eh'+Math.floor(t/60), sound: t < 60 ? 'emptyhold' : 'minute', sub:'Hold on empty lungs', action:true, calm:true,
+        hint:'Relax your body. Tap when you need to breathe.' };
+    case 'recovery':
+      if (t < 3) return { level:ease(t/3), cue:'Breathe in fully', key:'ri', sound:'holdin', sub:'Recovery breath', hint:'One big breath, all the way up.' };
+      if (t < 18) return { level:1, cue:'Hold', count:Math.ceil(18-t), key:'rh', sub:'Recovery breath', hint:'Hold gently.', calm:true };
+      return { level:1-ease((t-18)/2), cue:'Let it go', key:'rr', sound:'release', sub:'Recovery breath', hint:'' };
+    case 'hold':
+      if (t < 4) return { level:ease(t/4), cue:'Big breath in', key:'hi', sound:'holdin', hint:'Fill all the way up.' };
+      if (t < 19) return { level:1, cue:'Hold', count:Math.ceil(19-t), key:'h', hint:'Hold gently. Let go early if you need to.', calm:true };
+      return { level:1-ease((t-19)/3), cue:'Let it go', key:'r', sound:'release', hint:'' };
+    default:
+      return { level:0.1 + 0.05*Math.sin(t/2), cue:'Breathe naturally', key:'rest', hint:s.hint || '', calm:true };
+  }
+}
+
+/* rolling digits for the hold timer */
+function setRoll(el, text){
+  if (el.dataset.roll !== '1'){ el.innerHTML = ''; el.dataset.roll = '1'; }
+  let wrap = el.querySelector('.roll');
+  if (!wrap || wrap.dataset.len !== String(text.length)){
+    el.innerHTML = `<span class="roll" data-len="${text.length}">` + [...text].map(ch =>
+      /\d/.test(ch) ? `<span class="d"><span>${'0123456789'.split('').map(d=>`<b>${d}</b>`).join('')}</span></span>` : `<span>${ch}</span>`).join('') + '</span>';
+    wrap = el.querySelector('.roll');
+  }
+  const kids = [...wrap.children];
+  [...text].forEach((ch, i) => { if (/\d/.test(ch)) kids[i].firstElementChild.style.transform = `translateY(${-Number(ch)*1.05}em)`; });
+  el.setAttribute('aria-label', text);
+}
+function setText(el, text){
+  if (el.dataset.roll === '1'){ el.dataset.roll = ''; el.innerHTML = ''; el.removeAttribute('aria-label'); }
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function renderDots(){
+  const box = $('dots');
+  if (settings.mode !== 'wim'){ box.innerHTML = ''; return; }
+  const s = steps[idx], cur = s && s.round ? s.round : settings.rounds + 1;
+  box.innerHTML = Array.from({length:settings.rounds}, (_,i) => `<i class="${i+1 < cur ? 'done' : i+1 === cur ? 'now' : ''}"></i>`).join('');
+}
+
+function enterStep(){
+  const s = steps[idx];
+  lastKey = null;
+  $('phase-name').textContent = s.name;
+  $('skip').hidden = idx === steps.length - 1 || s.kind === 'emptyhold';
+  $('action').hidden = s.kind !== 'emptyhold';
+  renderDots();
+  if (s.gong) gong(settings.mode === 'wind' ? 70 : 62, settings.mode === 'wind' ? 0.1 : 0.2);
+}
+
+function drawSession(st){
+  const f = fitCanvas($('vc'));
+  if (!f) return;
+  const t = nowS(), rp = rippleAt == null ? null : (t - rippleAt)/2.6;
+  drawVessel(f.ctx, f.w, f.h, { mode:settings.mode, level:st.level, t, calm:!!st.calm, marks:steps[idx].kind === 'connected', ripple:rp,
+    holdFrac: st.holdFrac, prevFrac: st.holdFrac != null && prevHold != null ? prevHold/180 : null });
+}
+let hintText = '', hintSince = 0;
+function setHint(text){
+  const el = $('hint');
+  if (text !== hintText){ hintText = text; hintSince = nowS(); el.textContent = text; el.classList.remove('quiet'); return; }
+  // a hint that has stayed the same for 25 seconds has been read; let it fade
+  if (text && nowS() - hintSince > 25) el.classList.add('quiet');
+}
+
+function frame(){
+  const s = steps[idx], t = stepElapsed();
+  if (t >= s.dur){ advance(true); return; }
+  const st = stateFor(s, t);
+  let right = '';
+  if (settings.mode !== 'wim'){
+    let rem = s.dur - t; for (let i = idx+1; i < steps.length; i++) rem += steps[i].dur;
+    right = `${fmt(rem)} left`;
+  }
+  if ($('time-left').textContent !== right) $('time-left').textContent = right;
+  if (st.timer) setRoll($('cue'), st.timer); else setText($('cue'), st.cue);
+  const sub = $('sub');
+  if (st.count != null){ sub.classList.add('count'); setRoll(sub, String(st.count)); }
+  else { sub.classList.remove('count'); setText(sub, st.sub || ''); }
+  setHint(st.hint || '');
+  const say = st.timer ? (st.sub || '') : st.cue;
+  if ($('sr').textContent !== say) $('sr').textContent = say;
+  lastLevel = st.level;
+  updateTide(st.level);
+  drawSession(st);
+  if (st.key !== lastKey){ lastKey = st.key; if (st.sound) playCue(st.sound); }
+  raf = requestAnimationFrame(frame);
+}
+
+// keeps the fluid alive while paused
+let idleRaf = 0;
+function idleFrame(){
+  if (pausedAt === null || !running) { idleRaf = 0; return; }
+  drawSession({ level:lastLevel, calm:true });
+  idleRaf = requestAnimationFrame(idleFrame);
+}
+
+function advance(auto){
+  const s = steps[idx];
+  cancelAnimationFrame(raf);
+  if (s.kind === 'emptyhold'){ const h = Math.min(stepElapsed(), s.dur); holdTimes.push(h); prevHold = h; }
+  if (auto) stepStart = stepStart + pausedInStep + s.dur; else stepStart = nowS();
+  pausedInStep = 0;
+  idx++;
+  if (idx >= steps.length){ finish(true); return; }
+  enterStep();
+  frame();
+}
+
+function show(id){
+  ['setup','session','done'].forEach(x=>$(x).hidden = x !== id);
+  $('session').dataset.m = settings.mode; $('done').dataset.m = settings.mode;
+  document.body.style.background = '';
+  applyTone();
+  window.scrollTo(0,0);
+  if (id === 'setup' && !pvRaf) pvRaf = requestAnimationFrame(previewLoop);
+}
+
+$('begin').addEventListener('click', ()=>{
+  initAudio();
+  steps = buildSteps(); idx = 0; holdTimes = []; rippleAt = null; prevHold = null; hintText = '';
+  stepStart = nowS(); pausedAt = null; pausedInStep = 0; running = true;
+  $('pause').textContent = 'Pause';
+  show('session');
+  enterStep();
+  startDrone(); startTide(); lockScreen();
+  frame();
+});
+
+function resume(){
+  pausedInStep += nowS() - pausedAt; pausedAt = null; lastKey = null;
+  $('pause').textContent = 'Pause';
+  if (ctx) ctx.resume();
+  startDrone(); startTide(); lockScreen();
+  frame();
+}
+$('pause').addEventListener('click', ()=>{
+  if (pausedAt === null){
+    pausedAt = nowS();
+    cancelAnimationFrame(raf);
+    stopDrone(); stopTide(); unlockScreen();
+    $('pause').textContent = 'Resume';
+    setText($('cue'), 'Paused');
+    setText($('sub'), ''); $('sub').classList.remove('count');
+    setHint('Breathe normally through your nose. Resume when you’re ready.');
+    $('sr').textContent = 'Paused';
+    if (!idleRaf) idleRaf = requestAnimationFrame(idleFrame);
+  } else resume();
+});
+$('skip').addEventListener('click', ()=>{ if (pausedAt !== null) resume(); advance(false); });
+$('action').addEventListener('click', ()=>{ if (pausedAt !== null) resume(); advance(false); });
+
+/* hold to end: press for 0.9 s; letting go early cancels */
+(function(){
+  const btn = $('end'), label = $('end-label'); let start = null, hr = 0, tipT = 0, armedAt = 0, ended = false;
+  const HOLD = 0.9;
+  const say = (txt, ms) => { clearTimeout(tipT); label.textContent = txt; tipT = setTimeout(() => label.textContent = 'Hold to end', ms); };
+  const tick = () => {
+    const p = Math.min(1, (nowS() - start)/HOLD);
+    btn.style.setProperty('--p', p);
+    if (p >= 1){ ended = true; stopHold(true); finish(false); return; }
+    hr = requestAnimationFrame(tick);
+  };
+  const begin = e => { if (start !== null) return; if (e) e.preventDefault(); ended = false; start = nowS(); hr = requestAnimationFrame(tick); };
+  const stopHold = (done) => {
+    if (start === null) return;
+    const early = !done && nowS() - start < HOLD;
+    start = null; cancelAnimationFrame(hr); btn.style.setProperty('--p', 0);
+    if (early) say('Keep holding', 1200); else { clearTimeout(tipT); label.textContent = 'Hold to end'; }
+  };
+  btn.addEventListener('pointerdown', begin);
+  ['pointerup','pointerleave','pointercancel'].forEach(ev => btn.addEventListener(ev, () => stopHold(false)));
+  btn.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) begin(e); });
+  btn.addEventListener('keyup', e => { if (e.key === 'Enter' || e.key === ' ') stopHold(false); });
+  // screen readers send a plain click: ask for a second activation instead of a hold
+  btn.addEventListener('click', e => {
+    if (e.detail !== 0 || ended) return;
+    if (nowS() - armedAt < 4){ armedAt = 0; finish(false); return; }
+    armedAt = nowS(); say('Activate again to end', 4000);
+  });
+  btn.addEventListener('contextmenu', e => e.preventDefault());
+})();
+
+function finish(complete){
+  cancelAnimationFrame(raf);
+  if (running && !complete && steps[idx] && steps[idx].kind === 'emptyhold') holdTimes.push(Math.min(stepElapsed(), steps[idx].dur));
+  running = false; pausedAt = null;
+  stopDrone(); stopTide(); unlockScreen();
+  if (complete){
+    settings.mode === 'wind' ? bowl(196, 0.1, 10) : gong(55, 0.22, 15);
+    [[2600,196,0.06],[4200,294,0.045],[5800,392,0.035]].forEach(([ms,f,v]) => setTimeout(() => bowl(f, v, 12), ms));
+  }
+  $('done-title').textContent = complete ? 'Session complete' : 'Session ended';
+  $('done-text').textContent = DONE_TEXT[settings.mode];
+  const list = $('results');
+  list.innerHTML = '';
+  if (settings.mode === 'wim' && holdTimes.length){
+    holdTimes.forEach((h,i)=>{
+      const d = document.createElement('div'); d.className = 'result';
+      d.innerHTML = `<small>Round ${i+1} hold</small><b>0:00</b>`;
+      list.appendChild(d);
+      const b = d.querySelector('b'), t0 = performance.now() + 350 + i*180, dur = 900;
+      const up = now => { const k = Math.min(1, Math.max(0, (now - t0)/dur)); b.textContent = fmtUp(h*ease(k)); if (k < 1) requestAnimationFrame(up); };
+      reduce ? (b.textContent = fmtUp(h)) : requestAnimationFrame(up);
+    });
+    list.hidden = false;
+  } else list.hidden = true;
+  show('done');
+}
+$('again').addEventListener('click', ()=>show('setup'));
+addEventListener('resize', ()=>{ document.querySelectorAll('[data-group]').forEach(placeInd); });
+document.fonts && document.fonts.ready.then(()=>document.querySelectorAll('[data-group]').forEach(placeInd));
+</script>
