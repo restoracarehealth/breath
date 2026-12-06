@@ -368,17 +368,6 @@ function drawVessel(ctx, w, h, o){
     ctx.globalAlpha = layer ? 1 : .35; ctx.fillStyle = layer ? g : c.a; ctx.fill();
   }
   ctx.globalAlpha = 1;
-  // breath-hold gauge: a hairline climbing the glass (full height = 3:00), dotted mark at the last round's hold
-  if (o.holdFrac != null){
-    const yb = y0 + ch - r*.55, span = ch - r*1.1, xr = x0 + cw*.74;
-    if (o.prevFrac != null){
-      const yp = yb - span*Math.min(1, o.prevFrac);
-      ctx.setLineDash([2,4]); ctx.lineWidth = 1; ctx.strokeStyle = c.rim;
-      ctx.beginPath(); ctx.moveTo(x0+cw*.3, yp); ctx.lineTo(x0+cw*.86, yp); ctx.stroke(); ctx.setLineDash([]);
-    }
-    ctx.lineCap = 'round'; ctx.lineWidth = 2; ctx.strokeStyle = hexA(c.a, .7);
-    ctx.beginPath(); ctx.moveTo(xr, yb); ctx.lineTo(xr, yb - span*Math.min(1, o.holdFrac)); ctx.stroke();
-  }
   ctx.restore();
   capsule(); ctx.lineWidth = o.small ? 1.2 : 1.5; ctx.strokeStyle = c.rim; ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x0+cw*.22, y0+r*.9); ctx.lineTo(x0+cw*.22, y0+ch-r*.9);
@@ -532,23 +521,23 @@ function bowl(f=220, vol=0.12, decay=7){
 }
 /* Exhale cue: a soft, swelling tone that sinks in pitch as you breathe out,
    the mirror of the bright struck bowl on the inhale. */
-function sigh(f=330, vol=0.16, dur=4){
+/* Exhale cue: a low drum hit with a quiet singing-bowl shimmer ringing after it. */
+function exhaleDrum(vol=0.36, ring=2.6){
   if (!canPlay()) return;
-  const t = ctx.currentTime, swell = Math.min(0.3, dur*0.2);
-  /* pitched and voiced high enough that phone speakers carry it */
-  [[1,1],[2.0,0.55],[3.01,0.3],[4.2,0.15]].forEach(([r,a])=>{
-    [0, 0.6].forEach(detune=>{
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(f*r + detune, t);
-      o.frequency.exponentialRampToValueAtTime(f*r*0.84 + detune, t + dur);
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(Math.max(vol*a*0.5, 0.0002), t + swell);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.6);
-      o.connect(g).connect(bus);
-      o.start(t); o.stop(t + dur + 0.7);
-    });
+  const t = ctx.currentTime;
+  [[120,62,1,1],[276,143,0.35,0.5]].forEach(([f0,f1,a,d])=>{
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(f0, t);
+    o.frequency.exponentialRampToValueAtTime(f1, t + 0.2);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol*a, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g).connect(bus);
+    o.start(t); o.stop(t + d + 0.1);
   });
+  noiseHit(vol*0.2, 'lowpass', 1400, 0.06, t);
+  [[1,1],[2.71,0.4],[5.15,0.15]].forEach(([r,a])=>
+    partial(294*r, vol*0.125*a, 0.05, ring*(1 - r*0.08), t + 0.05));
 }
 function gong(f=62, vol=0.2, decay=13){
   ripple();
@@ -632,9 +621,9 @@ function playCue(sound){
     case 'belly': drum(true, 0.38); buzz(12); break;
     case 'chest': drum(false, 0.16); break;
     case 'pin': drum(true, 0.32); buzz(12); break;
-    case 'pout': sigh(392, 0.15, 1.3); break;
-    case 'out': sigh(soft ? 294 : 330, soft ? 0.12 : 0.15, 5.5); break;
-    case 'letgo': sigh(392, 0.18, PACES[settings.pace].steps[2]*0.9); buzz(8); break;
+    case 'pout': exhaleDrum(0.28, 1.3); break;
+    case 'out': exhaleDrum(soft ? 0.26 : 0.32, 4.5); break;
+    case 'letgo': exhaleDrum(0.36, PACES[settings.pace].steps[2]*1.1); buzz(8); break;
     case 'emptyhold': bowl(147, 0.15, 10); buzz(40); break;
     case 'minute': bowl(147, 0.05, 7); break;
     case 'holdin': bowl(220, 0.12, 9); buzz(20); break;
