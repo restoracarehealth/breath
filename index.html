@@ -532,10 +532,11 @@ function bowl(f=220, vol=0.12, decay=7){
 }
 /* Exhale cue: a soft, swelling tone that sinks in pitch as you breathe out,
    the mirror of the bright struck bowl on the inhale. */
-function sigh(f=165, vol=0.08, dur=4){
+function sigh(f=330, vol=0.16, dur=4){
   if (!canPlay()) return;
-  const t = ctx.currentTime, swell = Math.min(0.35, dur*0.25);
-  [[1,1],[2.0,0.35],[3.01,0.12]].forEach(([r,a])=>{
+  const t = ctx.currentTime, swell = Math.min(0.3, dur*0.2);
+  /* pitched and voiced high enough that phone speakers carry it */
+  [[1,1],[2.0,0.55],[3.01,0.3],[4.2,0.15]].forEach(([r,a])=>{
     [0, 0.6].forEach(detune=>{
       const o = ctx.createOscillator(), g = ctx.createGain();
       o.type = 'sine';
@@ -631,9 +632,9 @@ function playCue(sound){
     case 'belly': drum(true, 0.38); buzz(12); break;
     case 'chest': drum(false, 0.16); break;
     case 'pin': drum(true, 0.32); buzz(12); break;
-    case 'pout': sigh(165, 0.08, 1.3); break;
-    case 'out': sigh(soft ? 147 : 165, soft ? 0.06 : 0.08, 5.5); break;
-    case 'letgo': sigh(147, 0.09, PACES[settings.pace].steps[2]*0.9); break;
+    case 'pout': sigh(392, 0.15, 1.3); break;
+    case 'out': sigh(soft ? 294 : 330, soft ? 0.12 : 0.15, 5.5); break;
+    case 'letgo': sigh(392, 0.18, PACES[settings.pace].steps[2]*0.9); buzz(8); break;
     case 'emptyhold': bowl(147, 0.15, 10); buzz(40); break;
     case 'minute': bowl(147, 0.05, 7); break;
     case 'holdin': bowl(220, 0.12, 9); buzz(20); break;
