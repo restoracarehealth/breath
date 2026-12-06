@@ -530,6 +530,25 @@ function bowl(f=220, vol=0.12, decay=7){
   });
   noiseHit(vol*0.08, 'highpass', 2500, 0.04, t);
 }
+/* Exhale cue: a soft, swelling tone that sinks in pitch as you breathe out,
+   the mirror of the bright struck bowl on the inhale. */
+function sigh(f=165, vol=0.08, dur=4){
+  if (!canPlay()) return;
+  const t = ctx.currentTime, swell = Math.min(0.35, dur*0.25);
+  [[1,1],[2.0,0.35],[3.01,0.12]].forEach(([r,a])=>{
+    [0, 0.6].forEach(detune=>{
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f*r + detune, t);
+      o.frequency.exponentialRampToValueAtTime(f*r*0.84 + detune, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(vol*a*0.5, 0.0002), t + swell);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.6);
+      o.connect(g).connect(bus);
+      o.start(t); o.stop(t + dur + 0.7);
+    });
+  });
+}
 function gong(f=62, vol=0.2, decay=13){
   ripple();
   if (!canPlay()) return;
@@ -612,7 +631,9 @@ function playCue(sound){
     case 'belly': drum(true, 0.38); buzz(12); break;
     case 'chest': drum(false, 0.16); break;
     case 'pin': drum(true, 0.32); buzz(12); break;
-    case 'pout': drum(false, 0.1); break;
+    case 'pout': sigh(165, 0.08, 1.3); break;
+    case 'out': sigh(soft ? 147 : 165, soft ? 0.06 : 0.08, 5.5); break;
+    case 'letgo': sigh(147, 0.09, PACES[settings.pace].steps[2]*0.9); break;
     case 'emptyhold': bowl(147, 0.15, 10); buzz(40); break;
     case 'minute': bowl(147, 0.05, 7); break;
     case 'holdin': bowl(220, 0.12, 9); buzz(20); break;
@@ -668,14 +689,14 @@ function stateFor(s, t){
     case 'slow': {
       const cyc = s.inh + s.exh, c = t % cyc, n = Math.floor(t/cyc);
       if (c < s.inh) return { level:ease(c/s.inh), cue:'Breathe in', count:Math.ceil(s.inh - c), key:'i'+n, sound:'in', hint:s.hint };
-      return { level:1-ease((c-s.inh)/s.exh), cue:'Slowly out', count:Math.ceil(cyc - c), key:'o'+n, hint:s.hint };
+      return { level:1-ease((c-s.inh)/s.exh), cue:'Slowly out', count:Math.ceil(cyc - c), key:'o'+n, sound:'out', hint:s.hint };
     }
     case 'connected': {
       const [b,ch,ex] = PACES[settings.pace].steps, cyc = b+ch+ex, c = t % cyc, n = Math.floor(t/cyc);
       const hint = 'Mouth open. Keep it flowing, with no pause at the top or bottom.';
       if (c < b) return { level:0.5*ease(c/b), cue:'Belly', key:'b'+n, sound:'belly', hint };
       if (c < b+ch) return { level:0.5+0.5*ease((c-b)/ch), cue:'Chest', key:'c'+n, sound:'chest', hint };
-      return { level:1-ease((c-b-ch)/ex), cue:'Let go', key:'e'+n, hint };
+      return { level:1-ease((c-b-ch)/ex), cue:'Let go', key:'e'+n, sound:'letgo', hint };
     }
     case 'power': {
       const cyc = s.inh + s.exh, n = Math.min(Math.floor(t/cyc), s.count-1), c = t - n*cyc, last = n === s.count-1;
